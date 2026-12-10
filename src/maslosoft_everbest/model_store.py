@@ -1,14 +1,16 @@
 """Transactional local storage of immutable checkpoint revisions."""
 
+from __future__ import annotations
+
 import os
 import shutil
 import stat
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import get_ident
-from typing import BinaryIO
+from typing import TYPE_CHECKING, BinaryIO
 from uuid import uuid4
 
 from . import _record_io
@@ -19,12 +21,19 @@ from .errors import (
     EverBestError,
     IncompatibleRecordError,
     IntegrityError,
+    MetadataError,
     MissingCheckpointError,
+    MissingEvaluationRecordError,
     ModelExistsError,
     StorageError,
 )
+from .evaluation_data import EvaluationDataFactory
 from .evaluation_record import EvaluationRecord
 from .evaluation_spec import EvaluationSpec
+from .model_artifact import ModelArtifact
+
+if TYPE_CHECKING:
+    import keras
 
 
 @contextmanager
@@ -57,6 +66,53 @@ class ModelStore:
         with _operation(checkpoint.model_id, "read evaluation record"):
             return _record_io.read_record(self._layout, checkpoint, evaluation)
 
+    def load(
+        self,
+        model_id: str,
+        *,
+        evaluation: EvaluationSpec,
+        data_factory: EvaluationDataFactory | None = None,
+        custom_objects: Mapping[str, object] | None = None,
+        compile: bool = True,
+    ) -> ModelArtifact[keras.Model]:
+        """Pin current once, then prepare its metrics and load that revision."""
+        return self.load_checkpoint(
+            self.current(model_id), evaluation=evaluation, data_factory=data_factory, custom_objects=custom_objects, compile=compile
+        )
+
+    def load_checkpoint(
+        self,
+        checkpoint: CheckpointRef,
+        *,
+        evaluation: EvaluationSpec,
+        data_factory: EvaluationDataFactory | None = None,
+        custom_objects: Mapping[str, object] | None = None,
+        compile: bool = True,
+    ) -> ModelArtifact[keras.Model]:
+        """Prepare exact metrics and return a freshly deserialized model."""
+        from ._keras_io import load_model
+        from .evaluation import _maybe_evaluate
+
+        record = _maybe_evaluate(self, checkpoint, evaluation=evaluation, data_factory=data_factory, custom_objects=custom_objects)
+        model = load_model(checkpoint, compile=compile, custom_objects=custom_objects)
+        return ModelArtifact(model, checkpoint, record)
+
+    def list_metrics(self, *, evaluation: EvaluationSpec) -> list[EvaluationRecord]:
+        """Return one verified record per current model, in model ID order."""
+        records: list[EvaluationRecord] = []
+        try:
+            for checkpoint in self._layout.iter_pointers():
+                try:
+                    record = self.read_record(checkpoint, evaluation)
+                except MetadataError as exc:
+                    raise type(exc)(f"Invalid metadata for model {checkpoint.model_id!r}: {exc}") from exc
+                if record is None:
+                    raise MissingEvaluationRecordError(f"Model {checkpoint.model_id!r} has no evaluation record for {evaluation!r}")
+                records.append(record)
+        except OSError as exc:
+            raise StorageError(f"Could not list metrics in {self.root}: {exc}") from exc
+        return records
+
     def adopt(self, model_id: str, filepath: str | Path) -> CheckpointRef:
         """Copy an existing .keras file into the first revision of a logical model."""
         with self.writer(model_id) as owner, _operation(model_id, "adopt checkpoint"):
@@ -76,8 +132,21 @@ class ModelStore:
             return owner._commit(copy_model, make_record=None, expected_digest=expected_digest)
 
     @contextmanager
-    def writer(self, model_id: str) -> Iterator["_ModelWriter"]:
+    def writer(self, model_id: str) -> Iterator[_ModelWriter]:
         """Acquire per-model ownership and pin the incumbent before yielding."""
+        with self._writer_lock(model_id) as lock:
+            with _operation(model_id, "resolve incumbent"):
+                owner = _ModelWriter(self._layout, model_id, lock)
+            yield owner
+
+    @contextmanager
+    def _record_writer(self, model_id: str) -> Iterator[_RecordWriter]:
+        """Own an exact revision's record without resolving a possibly newer current."""
+        with self._writer_lock(model_id) as lock:
+            yield _RecordWriter(self._layout, model_id, lock)
+
+    @contextmanager
+    def _writer_lock(self, model_id: str) -> Iterator[BinaryIO]:
         try:
             import fcntl
         except ImportError as exc:
@@ -104,12 +173,11 @@ class ModelStore:
                             fcntl.flock(lock, fcntl.LOCK_UN)
 
                 stack.callback(release_lock)
-                owner = _ModelWriter(self._layout, model_id, lock)
-            yield owner
+            yield lock
 
 
-class _ModelWriter:
-    """Operations sharing one live writer lock for a logical model."""
+class _RecordWriter:
+    """Exact-record operations sharing one live writer lock for a logical model."""
 
     def __init__(self, layout: StoreLayout, model_id: str, lock: BinaryIO) -> None:
         self._layout = layout
@@ -117,6 +185,32 @@ class _ModelWriter:
         self._lock = lock
         self._pid = os.getpid()
         self._thread = get_ident()
+
+    def _require_active(self) -> None:
+        if self._lock.closed or self._pid != os.getpid() or self._thread != get_ident():
+            raise RuntimeError(f"No active writer ownership for model {self._model_id!r}")
+
+    def _require_checkpoint(self, checkpoint: CheckpointRef) -> None:
+        self._require_active()
+        if checkpoint.model_id != self._model_id:
+            raise IncompatibleRecordError(f"Writer for {self._model_id!r} cannot access records of a different model")
+
+    def read_record(self, checkpoint: CheckpointRef, evaluation: EvaluationSpec, *, repair: bool = False) -> EvaluationRecord | None:
+        self._require_checkpoint(checkpoint)
+        with _operation(self._model_id, "inspect evaluation record"):
+            return _record_io.read_record(self._layout, checkpoint, evaluation, repair=repair)
+
+    def write_record(self, record: EvaluationRecord, *, repair: bool = False) -> None:
+        self._require_checkpoint(record.checkpoint)
+        with _operation(self._model_id, "write evaluation record"):
+            _record_io.replace_record(self._layout, record, repair=repair)
+
+
+class _ModelWriter(_RecordWriter):
+    """Model publication additionally requires a pinned incumbent."""
+
+    def __init__(self, layout: StoreLayout, model_id: str, lock: BinaryIO) -> None:
+        super().__init__(layout, model_id, lock)
         self._current = self._read_current()
 
     def _read_current(self) -> CheckpointRef | None:
@@ -125,21 +219,10 @@ class _ModelWriter:
         except MissingCheckpointError:
             return None
 
-    def _require_active(self) -> None:
-        if self._lock.closed or self._pid != os.getpid() or self._thread != get_ident():
-            raise RuntimeError(f"No active writer ownership for model {self._model_id!r}")
-
     @property
     def current(self) -> CheckpointRef | None:
         self._require_active()
         return self._current
-
-    def write_record(self, record: EvaluationRecord, *, repair: bool = False) -> None:
-        self._require_active()
-        with _operation(self._model_id, "write evaluation record"):
-            if record.checkpoint.model_id != self._model_id:
-                raise IncompatibleRecordError(f"Writer for {self._model_id!r} cannot update a different model")
-            _record_io.replace_record(self._layout, record, repair=repair)
 
     def publish(self, write_model: Callable[[Path], None], make_record: Callable[[CheckpointRef], EvaluationRecord]) -> CheckpointRef:
         """Stage a serialized model and its matching record, then advance current."""

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import stat
+from collections.abc import Iterator
 from pathlib import Path
 
 from ._schema import decode_versioned_object
@@ -62,8 +63,8 @@ class StoreLayout:
             if fields["model_id"] != model_id:
                 raise IntegrityError(f"Manifest at {path} belongs to a different model")
             return self.ref(model_id, fields["revision"], fields["sha256"])
-        except MetadataError:
-            raise
+        except MetadataError as exc:
+            raise type(exc)(f"Invalid manifest for model {model_id!r} at {path}: {exc}") from exc
         except (TypeError, ValueError) as exc:
             raise MetadataError(f"Invalid checkpoint manifest for {model_id!r} at {path}: {exc}") from exc
 
@@ -75,6 +76,21 @@ class StoreLayout:
             raise MissingCheckpointError(f"No current checkpoint for {model_id!r}") from exc
         self.verify(ref)
         return ref
+
+    def iter_pointers(self) -> Iterator[CheckpointRef]:
+        """Read each current pointer once. Record lookup verifies its descriptor and bytes."""
+        try:
+            entries = sorted(self.checked(self.root).iterdir())
+        except FileNotFoundError:
+            return
+        for directory in entries:
+            if self.checked(directory).is_dir():
+                try:
+                    ref = self._read_descriptor(directory / "current.json", directory.name)
+                except FileNotFoundError:
+                    # Writer ownership or an interrupted first adoption can leave no current revision.
+                    continue
+                yield ref
 
     def verify(self, ref: CheckpointRef) -> None:
         if ref != self.ref(ref.model_id, ref.revision, ref.sha256):

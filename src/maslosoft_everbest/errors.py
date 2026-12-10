@@ -43,3 +43,15 @@ class ModelExistsError(EverBestError):
 
 class StorageError(EverBestError):
     """A local storage operation or the supplied serializer failed."""
+
+
+class MissingEvaluationRecordError(EverBestError):
+    """A current model lacks metrics for the requested evaluation specification."""
+
+
+class IntegrationError(EverBestError):
+    """The framework or the saved model configuration cannot support the requested operation."""
+
+
+class EvaluationError(EverBestError):
+    """Data construction or model evaluation failed."""

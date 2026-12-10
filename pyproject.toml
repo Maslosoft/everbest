@@ -28,3 +28,7 @@ include = ["*.py", "*.pyi"]
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
+
+[[tool.mypy.overrides]]
+module = ["keras", "keras.*", "tensorflow", "tensorflow.*", "numpy", "numpy.*"]
+ignore_missing_imports = true

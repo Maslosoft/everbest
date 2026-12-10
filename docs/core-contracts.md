@@ -10,7 +10,7 @@ All types below are importable from `maslosoft_everbest`. Constructing or decodi
 
 `EvaluationData(x, y=None, sample_weight=None, batch_size=None, steps=None)` holds the caller's Keras inputs by reference. The caller supplies `x` and controls whether an input is a multi-input tuple or a dataset yielding structured batches. Explicit batch sizes and step counts must be positive integers. An `EvaluationDataFactory` is a zero-argument callable returning this type. The caller supplies replayable inputs and finite steps for repeated or infinite datasets.
 
-`CheckpointRef(model_id, revision, path, sha256, store_root)` pins one local revision. The model ID and revision each start with an ASCII letter or digit and permit ASCII letters, digits, dots, underscores and hyphens thereafter. Trailing dots and reserved Windows device basenames are rejected. The digest is 64 lowercase hex characters. Supply absolute `Path` values free of traversal, with the checkpoint's `.keras` path below its store root. This is a lexical identity check. The future store must derive or verify trusted locations, enforce physical containment, and verify file contents at its I/O boundary.
+`CheckpointRef(model_id, revision, path, sha256, store_root)` pins one local revision. The model ID and revision each start with an ASCII letter or digit and permit ASCII letters, digits, dots, underscores and hyphens thereafter. Trailing dots and reserved Windows device basenames are rejected. The digest is 64 lowercase hex characters. Supply absolute `Path` values free of traversal, with the checkpoint's `.keras` path below its store root. This is a lexical identity check. The store derives managed paths, checks containment, and verifies the saved bytes when reading a reference.
 
 ## Evaluation record schema 1
 
@@ -39,7 +39,7 @@ The metrics mapping must contain at least one named finite real scalar. The reco
 
 For persistent lookups, match both the exact checkpoint (including revision and digest) and the evaluation identity. Records include absolute local paths, so moving a store requires an explicit rebinding or migration. See the [local checkpoint store](checkpoint-store.md) for directory layout, manifest schemas and verification semantics.
 
-`ModelArtifact(model, checkpoint, record)` binds a loaded model to a complete record with the same exact checkpoint reference. The type parameter preserves the caller's model type. Loading and deserialization belong to stage 00030.
+`ModelArtifact(model, checkpoint, record)` binds a loaded model to a complete record with the same exact checkpoint reference. The type parameter preserves the caller's model type. Both store load methods return this type. See [evaluation and loading](evaluation.md).
 
 ## Failures
 
@@ -53,6 +53,9 @@ All package failures below derive from `EverBestError`. Invalid arguments to the
 | `IncompatibleRecordError` | Identities do not match |
 | `MissingCheckpointError` | Requested revision is missing |
 | `MissingEvaluationDataError` | An evaluation requires a data provider |
+| `MissingEvaluationRecordError` | A current model lacks the requested record during metadata enumeration |
+| `IntegrationError` | The Keras dependency, model or saved configuration cannot be loaded or used |
+| `EvaluationError` | The evaluation data factory or model evaluation failed |
 | `IntegrityError` | Checkpoint bytes differ from the expected digest |
 | `CompetingWriterError` | Another writer owns the logical model |
 | `ModelExistsError` | Adoption attempted for a model that already has a current revision |
@@ -62,10 +65,10 @@ All package failures below derive from `EverBestError`. Invalid arguments to the
 
 | Entry point | Responsibility |
 | --- | --- |
-| `ModelStore(root)` | Adoption, current resolution and exact record reads are implemented. Later stages add metadata listing and exact-revision loading. |
+| `ModelStore(root)` | Adopt, resolve and load exact revisions, or list matching metrics for current models. |
 | `evaluate(checkpoint, *, evaluation, data_factory, …)` | Refresh metrics by evaluating that saved revision on a disposable loaded model. |
 | `maybe_evaluate(checkpoint, *, evaluation, data_factory=None, …)` | Return matching valid metadata on a hit. On a miss, prepare and persist a complete record. |
 | `maslosoft_everbest.keras.PersistentEarlyStopping` | Compose a Keras callback for fit-local stopping and persist strict improvements under one evaluation identity. |
 | `rank_models(records, *, metric, mode, top_k)` | Select comparable records from metadata and retain their exact checkpoint references. |
 
-The planned integration uses public Keras 3 APIs at explicit call or callback-module boundaries. Its target is compiled serializable models with reproducible evaluation on the TensorFlow backend. The full planned signatures, cache behavior, and training scope are specified in the [v1 API contract](instructions/API-CONTRACT.md).
+Model loading and evaluation use the optional Keras integration at the call boundary. Its target is compiled serializable models with reproducible evaluation on the TensorFlow backend. The full planned signatures, cache behavior, and training scope are specified in the [v1 API contract](instructions/API-CONTRACT.md).

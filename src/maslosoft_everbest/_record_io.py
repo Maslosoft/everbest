@@ -9,7 +9,7 @@ from ._schema import decode_versioned_object
 from ._store_layout import StoreLayout
 from .checkpoint_ref import CheckpointRef
 from .errors import IncompatibleRecordError, MetadataError
-from .evaluation_record import EvaluationOrigin, EvaluationRecord
+from .evaluation_record import _SCHEMA_VERSION, EvaluationOrigin, EvaluationRecord
 from .evaluation_spec import EvaluationSpec
 
 
@@ -48,11 +48,20 @@ def _decode_matching(text: str, ref: CheckpointRef, spec: EvaluationSpec) -> Eva
     return record
 
 
-def read_record(layout: StoreLayout, ref: CheckpointRef, spec: EvaluationSpec) -> EvaluationRecord | None:
+def read_record(layout: StoreLayout, ref: CheckpointRef, spec: EvaluationSpec, *, repair: bool = False) -> EvaluationRecord | None:
     layout.verify(ref)
     path = layout.checked(_record_path(ref.path.parent, spec))
     text = _existing_text(path)
-    return _decode_matching(text, ref, spec) if text is not None else None
+    if text is None:
+        return None
+    try:
+        return _decode_matching(text, ref, spec)
+    except MetadataError:
+        if not repair:
+            raise
+        # Only the record's fields may be repaired, and only after its version is established.
+        decode_versioned_object(text, _SCHEMA_VERSION)
+        return None
 
 
 def write_staged_record(directory: Path, record: EvaluationRecord) -> None:
@@ -67,16 +76,7 @@ def write_staged_record(directory: Path, record: EvaluationRecord) -> None:
 def replace_record(layout: StoreLayout, record: EvaluationRecord, *, repair: bool = False) -> None:
     """Refresh a record under the caller's model writer lock."""
     ref = record.checkpoint
-    layout.verify(ref)
+    read_record(layout, ref, record.evaluation, repair=repair and record.origin is EvaluationOrigin.EVALUATE)
     path = layout.checked(_record_path(ref.path.parent, record.evaluation))
-    existing = _existing_text(path)
-    if existing is not None:
-        try:
-            _decode_matching(existing, ref, record.evaluation)
-        except MetadataError:
-            if not repair or record.origin is not EvaluationOrigin.EVALUATE:
-                raise
-            # Replacing a damaged record requires positive identification of its schema.
-            decode_versioned_object(existing, record.schema_version)
     path.parent.mkdir(exist_ok=True)
     atomic_write_text(path, record.to_json())
