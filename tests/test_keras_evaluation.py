@@ -73,7 +73,7 @@ class KerasEvaluationTests(unittest.TestCase):
 
             unused = Mock(side_effect=AssertionError("data factory called on cache hit"))
             hit = maybe_evaluate(ref, evaluation=self.spec, data_factory=unused)
-            cached = self.store.load_checkpoint(ref, evaluation=self.spec, compile=False)
+            cached = self.store.load_checkpoint(ref, evaluation=self.spec, data_factory=unused, compile=False)
             self.assertEqual(hit, record)
             self.assertEqual(cached.record, record)
             self.assertIsNot(cached.model, artifact.model)

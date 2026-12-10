@@ -90,6 +90,7 @@ class ModelLoadingTests(unittest.TestCase):
         path = beta.path.parent / "metrics" / f"{self.spec.fingerprint}.json"
         for text, error in (
             (b.to_json().replace('"score":1.0', '"score":false'), InvalidMetricsError),
+            (b.to_json().replace('"score":1.0', '"score":1e999'), InvalidMetricsError),
             ('{"schema_version":2}', UnsupportedSchemaError),
             (replace(b, evaluation=EvaluationSpec("different", "score-v1")).to_json(), IncompatibleRecordError),
         ):
@@ -97,3 +98,8 @@ class ModelLoadingTests(unittest.TestCase):
                 path.write_text(text, encoding="utf-8")
                 with self.assertRaisesRegex(error, "beta"):
                     self.store.list_metrics(evaluation=self.spec)
+
+        path.write_text(b.to_json(), encoding="utf-8")
+        beta.path.write_bytes(b"changed checkpoint")
+        with self.assertRaisesRegex(IntegrityError, "beta"):
+            self.store.list_metrics(evaluation=self.spec)

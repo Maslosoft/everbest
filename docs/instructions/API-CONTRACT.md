@@ -1,6 +1,6 @@
 # Maslosoft EverBest — proposed v1 contract
 
-Status: v1 implementation specification. Stage 00010 provides the [core contracts and record schema](../core-contracts.md). Stage 00020 implements the [local store](../checkpoint-store.md). Stage 00030 provides [evaluation, loading and metadata enumeration](../evaluation.md). Stage 00040 implements [persistent early stopping](../persistent-early-stopping.md). Ranking is planned for stage 00050.
+Status: v1 implementation specification. Stage 00010 provides the [core contracts and record schema](../core-contracts.md). Stage 00020 implements the [local store](../checkpoint-store.md). Stage 00030 provides [evaluation, loading and metadata enumeration](../evaluation.md). Stage 00040 implements [persistent early stopping](../persistent-early-stopping.md). Stage 00050 implements [ranking and exact-reference selection](../model-ranking.md).
 Prepared: 2026-12-09.
 
 ## Purpose and grounding

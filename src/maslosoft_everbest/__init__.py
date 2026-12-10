@@ -23,3 +23,4 @@ from .evaluation_record import EvaluationOrigin as EvaluationOrigin, EvaluationR
 from .evaluation_spec import EvaluationSpec as EvaluationSpec
 from .model_artifact import ModelArtifact as ModelArtifact
 from .model_store import ModelStore as ModelStore
+from .ranking import rank_models as rank_models

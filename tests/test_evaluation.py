@@ -77,7 +77,7 @@ class EvaluationTests(unittest.TestCase):
             import sys
             sys.path.insert(0, sys.argv[1])
             assert all(importlib.util.find_spec(name) is None for name in ("keras", "tensorflow"))
-            from maslosoft_everbest import EvaluationSpec, IntegrationError, ModelStore, maybe_evaluate
+            from maslosoft_everbest import EvaluationSpec, IntegrationError, ModelStore, maybe_evaluate, rank_models
             def unavailable():
                 raise AssertionError("cache hit called the data factory")
             store = ModelStore(sys.argv[2])
@@ -93,6 +93,15 @@ class EvaluationTests(unittest.TestCase):
                 assert "maslosoft-everbest[tensorflow]" in str(error)
             else:
                 raise AssertionError("model loading requires the integration extra")
+
+            records = store.list_metrics(evaluation=spec)
+            opened = []
+            def track_opens(event, args):
+                if event == "open":
+                    opened.append(args[0])
+            sys.addaudithook(track_opens)
+            assert rank_models(records, metric="output_mae", mode="min", top_k=1) == [record]
+            assert not opened, opened
         """)
         before = {p: (p.stat().st_mtime_ns, p.stat().st_ino) for p in self.store.root.rglob("*")}
         with self.store.writer("example"):

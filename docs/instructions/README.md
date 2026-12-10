@@ -2,7 +2,7 @@
 
 Gotowy plan budowy niewielkiego pakietu open source do zachowywania najlepszego modelu Keras między treningami, trwałego zapisu metryk oraz wybierania najlepszych modeli.
 
-**Etapy 00010–00040 są zaimplementowane.** Pakiet udostępnia [typy i schemat rekordów](../core-contracts.md), [lokalny magazyn checkpointów](../checkpoint-store.md), [ewaluację i wczytywanie modeli](../evaluation.md) oraz [ochronę najlepszego modelu między treningami](../persistent-early-stopping.md). Kolejne etapy opisują planowane funkcje. Prompty są po angielsku, zgodnie ze skillem `python-prompts`; poniższa instrukcja jest po polsku.
+**Etapy 00010–00050 są zaimplementowane.** Pakiet udostępnia [typy i schemat rekordów](../core-contracts.md), [lokalny magazyn checkpointów](../checkpoint-store.md), [ewaluację i wczytywanie modeli](../evaluation.md), [ochronę najlepszego modelu między treningami](../persistent-early-stopping.md) oraz [ranking modeli według wspólnej metryki](../model-ranking.md). Etap 00060 dotyczy przygotowania wydania. Prompty są po angielsku, zgodnie ze skillem `python-prompts`; poniższa instrukcja jest po polsku.
 
 ## Nazwa
 

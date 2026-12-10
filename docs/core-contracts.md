@@ -61,7 +61,7 @@ All package failures below derive from `EverBestError`. Invalid arguments to the
 | `ModelExistsError` | Adoption attempted for a model that already has a current revision |
 | `StorageError` | Local I/O or a supplied serialization operation failed |
 
-## Framework integration and planned public operations
+## Public operations
 
 | Entry point | Responsibility |
 | --- | --- |
@@ -69,6 +69,6 @@ All package failures below derive from `EverBestError`. Invalid arguments to the
 | `evaluate(checkpoint, *, evaluation, data_factory, …)` | Refresh metrics by evaluating that saved revision on a disposable loaded model. |
 | `maybe_evaluate(checkpoint, *, evaluation, data_factory=None, …)` | Return matching valid metadata on a hit. On a miss, prepare and persist a complete record. |
 | `maslosoft_everbest.keras.PersistentEarlyStopping` | Compose a Keras callback for fit-local stopping and persist strict improvements under one evaluation identity. |
-| `rank_models(records, *, metric, mode, top_k)` (planned) | Select comparable records from metadata and retain their exact checkpoint references. |
+| `rank_models(records, *, metric, mode, top_k)` | Return the top original records for one evaluation specification, breaking score ties by ascending model ID. |
 
-Model loading and evaluation use the optional Keras integration at the call boundary. Its target is compiled serializable models with reproducible evaluation on the TensorFlow backend. The full planned signatures, cache behavior, and training scope are specified in the [v1 API contract](instructions/API-CONTRACT.md).
+Ranking uses the framework-independent base package. Model loading and evaluation use the optional Keras integration at the call boundary. [Ranking and exact-reference loading](model-ranking.md) · [V1 API contract](instructions/API-CONTRACT.md)

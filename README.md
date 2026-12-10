@@ -10,6 +10,7 @@ print(spec.fingerprint)
 ```
 
 - Train and reload the selected model with its saved optimizer state. [Persistent early stopping](docs/persistent-early-stopping.md)
+- Rank prepared records by a common validation metric and load just the selected revisions for inference. [Selecting 10 of 20 models](docs/model-ranking.md)
 - Evaluate an existing checkpoint or reuse its cached metrics. [Evaluation and loading](docs/evaluation.md)
 - Inspect revision identity, writer ownership and interruption guarantees. [Local checkpoint store](docs/checkpoint-store.md)
 
