@@ -12,45 +12,17 @@ Use `maybe_evaluate` to prepare metrics once for a checkpoint and evaluation spe
 
 A cache hit in `maybe_evaluate` verifies the descriptor, hashes the checkpoint, and reads metadata. It works in the base installation, including while another process owns the writer lock. The data factory, model loader and writer are only needed on a miss. After obtaining ownership the conditional path checks again in case another writer filled the record. A missing factory when computation is required raises `MissingEvaluationDataError`.
 
-## Local example
+## Migrate and evaluate an existing model
 
-This example uses the TensorFlow extra and two in-memory samples. It saves a deterministic model, adopts it, and prepares its metrics on the first inference load.
+From the source tree, run this example with the TensorFlow extra installed. It creates a full compiled model and preserves the original `.keras` file while adopting a copy into a temporary store. [Runnable example](../examples/evaluate_checkpoint.py)
 
-```python
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-import keras
-import numpy as np
-
-from maslosoft_everbest import EvaluationData, EvaluationSpec, ModelStore, evaluate, maybe_evaluate
-
-
-def validation_data() -> EvaluationData:
-    x = np.array([[1.0], [3.0]], dtype="float32")
-    return EvaluationData(x=x, y=np.ones_like(x), batch_size=2)
-
-
-with TemporaryDirectory() as directory:
-    root = Path(directory)
-    source = root / "legacy.keras"
-    model = keras.Sequential([keras.Input(shape=(1,)), keras.layers.Dense(1, kernel_initializer="ones", use_bias=False)])
-    model.compile(optimizer="sgd", loss="mse", metrics=["mae"])
-    model.save(source)
-
-    store = ModelStore(root / "models")
-    ref = store.adopt("example", source)
-    spec = EvaluationSpec("two-samples-v1", "mse-and-mae-v1")
-
-    artifact = store.load("example", evaluation=spec, data_factory=validation_data, compile=False)
-    assert artifact.record.metrics == {"loss": 2.0, "mae": 1.0}
-    assert artifact.checkpoint == ref
-
-    cached = maybe_evaluate(ref, evaluation=spec)
-    assert cached == artifact.record
-    refreshed = evaluate(ref, evaluation=spec, data_factory=validation_data)
-    assert store.list_metrics(evaluation=spec) == [refreshed]
+```sh
+python examples/evaluate_checkpoint.py
 ```
+
+The saved model predicts 1 and 3 for two samples labelled 1. The first `maybe_evaluate` call evaluates that revision and records MSE 2 and MAE 1. A fresh process then calls `maybe_evaluate` with the same reference and specification and no data factory. It checks that the complete record, including its timestamp, is identical, the metadata file retains its inode and modification time, and both frameworks remain unimported.
+
+The example calls `evaluate` twice on the same revision. Each call requests fresh evaluation data and commits the complete result, even though the scores stay the same. Finally it loads the exact revision for inference and checks its prediction on a new sample.
 
 ## Input and model contracts
 
@@ -64,7 +36,7 @@ A computation loads a disposable compiled model with `safe_mode=True`, construct
 
 ## Invalid records and failures
 
-Conditional evaluation and loading propagate malformed metadata, unknown schemas, incompatible identities, and changed checkpoint bytes. Explicit evaluation checks the stored record before loading data or models. It can repair malformed fields in an identifiable schema-1 record after a successful evaluation. Unreadable JSON, unknown schemas, and complete mismatched identities raise an error. Factory, deserialization, evaluation, metric validation, and pre-commit write failures preserve the previous committed record.
+On a cache miss, a missing factory raises `MissingEvaluationDataError`. Malformed metadata raises `MetadataError`, an unknown schema version raises `UnsupportedSchemaError`, and checkpoint bytes that disagree with the stored digest raise `IntegrityError`. A record that identifies another revision or benchmark raises `IncompatibleRecordError`. Explicit evaluation can repair malformed fields in an identifiable schema-1 record after a successful evaluation. Unreadable JSON, unknown schemas, and complete mismatched identities raise an error. Factory, deserialization, evaluation, metric validation, and pre-commit write failures preserve the previous committed record.
 
 Metadata enumeration pins each current model independently and verifies its record. An invalid or missing record raises a diagnostic naming the affected model. To prepare it, call `maybe_evaluate` on that model's exact reference and supply its evaluation data. [Checkpoint store and publication rules](checkpoint-store.md)
 

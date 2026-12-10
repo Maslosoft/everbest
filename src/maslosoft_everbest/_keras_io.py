@@ -25,7 +25,9 @@ def _require_tensorflow_backend() -> None:
 def load_model(checkpoint: CheckpointRef, *, compile: bool, custom_objects: Mapping[str, object] | None) -> keras.Model:
     try:
         import keras
-    except ImportError as exc:
+    except ModuleNotFoundError as exc:
+        if exc.name not in ("keras", "tensorflow"):
+            raise
         raise IntegrationError("Loading .keras checkpoints requires Keras 3 with TensorFlow. Install maslosoft-everbest[tensorflow].") from exc
 
     _require_tensorflow_backend()

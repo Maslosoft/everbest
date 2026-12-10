@@ -53,6 +53,31 @@ class EvaluationTests(unittest.TestCase):
         with self.store.writer(self.ref.model_id) as owner:
             owner.write_record(self.old)
 
+    def test_integration_imports_distinguish_absent_frameworks_from_broken_installations(self) -> None:
+        self.write_old()
+        probe = dedent("""
+            import sys
+            from importlib import import_module
+            from unittest import TestCase
+            from maslosoft_everbest import EvaluationSpec, IntegrationError, ModelStore
+
+            sys.path.insert(0, sys.argv[1])  # Put the simulated Keras installation first.
+            store = ModelStore(sys.argv[2])
+            spec = EvaluationSpec("fixed", "weighted-v1")
+            exception = IntegrationError if sys.argv[3] == "missing" else ImportError
+            for operation in (lambda: import_module("maslosoft_everbest.keras"), lambda: store.load("example", evaluation=spec)):
+                with TestCase().assertRaisesRegex(exception, sys.argv[4]):
+                    operation()
+            """)
+        for module, kind, message in (
+            ("raise ModuleNotFoundError(name='tensorflow')", "missing", r"maslosoft-everbest\[tensorflow\]"),
+            ("import missing_keras_dependency", "broken", "missing_keras_dependency"),
+            ("from pathlib import missing_keras_symbol", "broken", "missing_keras_symbol"),
+        ):
+            with self.subTest(module=module):
+                (self.directory / "keras.py").write_text(module, encoding="utf-8")
+                subprocess.run([sys.executable, "-IB", "-c", probe, str(self.directory), str(self.store.root), kind, message], check=True)
+
     def test_explicit_refresh_overwrites_fit_provenance_and_preserves_checkpoint(self) -> None:
         self.write_old()
         checkpoint_mtime = self.ref.path.stat().st_mtime_ns

@@ -20,7 +20,9 @@ from .model_store import ModelStore, _ModelWriter
 
 try:
     import keras
-except ImportError as exc:
+except ModuleNotFoundError as exc:
+    if exc.name not in ("keras", "tensorflow"):
+        raise
     raise IntegrationError("PersistentEarlyStopping requires Keras 3 with TensorFlow. Install maslosoft-everbest[tensorflow].") from exc
 
 

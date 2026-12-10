@@ -1,6 +1,6 @@
-# Maslosoft EverBest — proposed v1 contract
+# Maslosoft EverBest — v1 contract
 
-Status: v1 implementation specification. Stage 00010 provides the [core contracts and record schema](../core-contracts.md). Stage 00020 implements the [local store](../checkpoint-store.md). Stage 00030 provides [evaluation, loading and metadata enumeration](../evaluation.md). Stage 00040 implements [persistent early stopping](../persistent-early-stopping.md). Stage 00050 implements [ranking and exact-reference selection](../model-ranking.md).
+The implementation provides [core contracts and record schema](../core-contracts.md), [local storage](../checkpoint-store.md), [evaluation and loading](../evaluation.md), [persistent early stopping](../persistent-early-stopping.md), and [ranking and exact-reference selection](../model-ranking.md). The [release guide](../release.md) identifies the tested environments and distribution checks.
 Prepared: 2026-12-09.
 
 ## Purpose and grounding
@@ -38,9 +38,9 @@ Keep the implementation cohesive and concrete. These domain names describe requi
 
 Use ordinary functions for comparison, canonical serialization, and ranking. Add narrow injected collaborators only at real I/O or framework boundaries; avoid factories, mixins, service locators, and plugin systems.
 
-## Proposed public usage
+## Public usage
 
-These names/signatures are target API examples. Make the final examples executable and type-checked; do not ship pseudocode as working documentation.
+The following schematic fragment uses the caller's existing checkpoint, training data and validation arrays. For complete runnable programs using synthetic inputs, see [migration and evaluation](../../examples/evaluate_checkpoint.py) and [protected retraining](../../examples/retraining.py).
 
 ```python
 from maslosoft_everbest import (
@@ -114,9 +114,7 @@ artifact = store.load("model_01", evaluation=spec)
 model = artifact.model
 ```
 
-The following is a separate ranking example. Its prerequisite is a store with
-20 distinct models already adopted/trained and carrying valid records for `spec`;
-the single-model example above does not establish that prerequisite.
+This schematic selection fragment assumes a store containing 20 distinct models with valid records for `spec`. The [runnable ranking example](../../examples/rank_models.py) creates that store and checks the ten selected predictions.
 
 ```python
 # Metadata-only: validate identities, but do not load neural networks.

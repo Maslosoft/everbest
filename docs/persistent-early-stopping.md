@@ -4,64 +4,17 @@ Pass `PersistentEarlyStopping` to a TensorFlow-backed Keras 3 `fit()` when sever
 
 ## Train and reload
 
-This offline example uses the `[tensorflow]` extra and one sample per dataset. The initial model predicts zero. On the validation sample its mean absolute error falls from 2.0 to 1.6 and then 1.28. The second epoch improves by less than `min_delta=0.5`, so Keras stops after two epochs and EverBest saves the 1.28 model.
+Run the retraining example from the checkout in an environment with the TensorFlow integration installed. It creates a temporary store, adopts a one-weight model, and loads the compiled artifact before training. [Complete example](../examples/retraining.py)
 
-```python
-import math
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-import keras
-import tensorflow as tf
-
-from maslosoft_everbest import EvaluationData, EvaluationSpec, ModelStore
-from maslosoft_everbest.keras import PersistentEarlyStopping
-
-
-def samples(value: float) -> tf.data.Dataset:
-    x = tf.constant([[value]], dtype=tf.float32)
-    options = tf.data.Options()
-    options.threading.private_threadpool_size = 1
-    return tf.data.Dataset.from_tensor_slices((x, x)).batch(1).with_options(options)
-
-
-def validation_data() -> EvaluationData:
-    return EvaluationData(x=samples(2.0))
-
-
-with TemporaryDirectory() as directory:
-    root = Path(directory)
-    store = ModelStore(root / "models")
-    spec = EvaluationSpec(dataset_id="held-out-x2-v1", protocol_id="mse-and-mae-v1")
-
-    model = keras.Sequential([keras.Input(shape=(1,)), keras.layers.Dense(1, use_bias=False, kernel_initializer="zeros")])
-    model.compile(optimizer=keras.optimizers.SGD(learning_rate=0.1), loss="mse", metrics=["mae"])
-    model.save(root / "initial.keras")
-    store.adopt("example", root / "initial.keras")
-
-    stopping = PersistentEarlyStopping(
-        store=store,
-        model_id="example",
-        evaluation=spec,
-        data_factory=validation_data,
-        monitor="val_mae",
-        mode="min",
-        patience=1,
-        min_delta=0.5,
-    )
-    history = model.fit(samples(1.0), validation_data=samples(2.0), validation_freq=1, epochs=5, callbacks=[stopping], verbose=0)
-    assert len(history.epoch) == 2
-
-    current = store.load("example", evaluation=spec)
-    selected = stopping.best_checkpoint
-    assert selected is not None
-    exact = store.load_checkpoint(selected, evaluation=spec)
-    assert current.checkpoint == exact.checkpoint == selected
-    assert exact.record.epoch == 1
-    assert math.isclose(exact.record.metrics["mae"], 1.28, rel_tol=1e-5)
-    assert int(exact.model.optimizer.iterations.numpy()) == 2
-    model = exact.model
+```sh
+python examples/retraining.py
 ```
+
+| Fit | Validation MAE | Selected checkpoint |
+| --- | --- | --- |
+| First run | Both candidates, 2.0 and 2.5, are worse than the incumbent's 1.0. | The original revision keeps its record. The example reloads it before the next fit. |
+| Second run, same benchmark | MAE falls to 0.5 and then 0.25. The second improvement is smaller than `min_delta=0.5`. | Keras stops on the second epoch. EverBest saves 0.25 and the exact reload restores optimizer iteration 2. |
+| Third run, changed validation labels | Under the new dataset ID the incumbent scores 0.75. The candidate scores 0.375. | A callback at training start observes the incumbent's new evaluation record before the first batch. The candidate improves on 0.75 and becomes current. |
 
 `store.load()` resolves the current revision when called. `best_checkpoint` identifies the exact revision the callback last selected or observed. Keep that reference and use `load_checkpoint()` to retrieve it even after a later fit promotes another winner. The callback leaves the live model in Keras's end-of-fit state. Rebind explicitly to the reloaded model when you need the selected epoch's weights and serialized optimizer state. Callback patience, iterator position, arbitrary RNG state, and external resources remain the caller's responsibility. [Loading a checkpoint](evaluation.md)
 
@@ -83,7 +36,7 @@ At each epoch end the callback checks the current revision again under the model
 
 ## Validation and callback compatibility
 
-Validate every epoch with `validation_freq=1`. The caller must keep the fit's validation input and the factory's evaluation input equivalent, including samples, labels, preprocessing, target scaling, metric definitions, sample weights, batching, and step limits. Change the dataset or protocol ID when these semantics change. The example creates a fresh, finite validation dataset for each use. [Evaluation inputs and identity](evaluation.md)
+Validate every epoch with `validation_freq=1`. The caller must keep the fit's validation input and the factory's evaluation input equivalent, including samples, labels, preprocessing, target scaling, metric definitions, sample weights, batching, and step limits. Change the dataset or protocol ID when these semantics change. The example uses a finite, replayable validation dataset for each benchmark. [Evaluation inputs and identity](evaluation.md)
 
 Use the exact validation log key for `monitor`, which defaults to `val_loss`, and pass an explicit direction. EverBest takes canonical names from the completed validation pass and matches them to the corresponding epoch log keys. For a metric named `val_score`, monitor `val_val_score` to select the validation value. The record contains `val_score`. Each promotion stores all finite scalar validation values from that epoch with origin `fit_validation`, its run ID, and its Keras epoch index. Missing or invalid validation values raise an error. Selection uses the fit's normal validation pass.
 

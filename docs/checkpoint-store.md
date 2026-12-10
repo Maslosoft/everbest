@@ -2,6 +2,8 @@
 
 `ModelStore(root)` manages immutable revisions of full-model `.keras` files on a local filesystem. Supply the store root explicitly. Constructing the store resolves that location without creating directories. Adoption treats the model as a regular file and preserves its bytes. It can prepare an existing model for later evaluation without importing Keras.
 
+This fragment assumes an existing compiled checkpoint at `legacy/model_01.keras`. The [runnable migration example](../examples/evaluate_checkpoint.py) creates one in a temporary directory.
+
 ```python
 from maslosoft_everbest import EvaluationSpec, ModelStore
 
@@ -57,6 +59,8 @@ The training callback acquires ownership before training to prepare the incumben
 The writer creates a private directory under `revisions/`, writes and syncs the model and descriptor, and stages the candidate record when promoting. It reads back the staged record for validation. It then renames the directory to the immutable revision name, verifies the installed descriptor and checkpoint bytes, and replaces `current.json` last using a same-directory temporary file and `os.replace`. A reader holding the old reference can finish using the old revision at any point.
 
 An error before the pointer replacement leaves the incumbent selected. After replacement the new complete revision is authoritative, even if the caller sees an interruption before receiving the result. Reopen the store and call `current` to recover the outcome. Ordinary cleanup removes only the operation's private staging paths. Abrupt termination can leave a temporary file, staging directory or unreferenced complete revision. V1 retains committed history and provides no automatic reclamation. Budget disk space for previous revisions and in-progress writes.
+
+The pointer identifies the selected revision. Recovering a training run from its last attempted batch requires a separate training-resume policy in the application.
 
 ## Filesystem guarantees
 
