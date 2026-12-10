@@ -2,7 +2,7 @@
 
 Gotowy plan budowy niewielkiego pakietu open source do zachowywania najlepszego modelu Keras między treningami, trwałego zapisu metryk oraz wybierania najlepszych modeli.
 
-**To jest pakiet promptów i specyfikacja. Biblioteka nie została jeszcze zaimplementowana ani przetestowana.** Prompty są po angielsku, zgodnie ze skillem `python-prompts`; poniższa instrukcja jest po polsku.
+**Etap 00010 jest zaimplementowany.** Pakiet udostępnia typy i schemat rekordów opisane w [dokumentacji kontraktów](../core-contracts.md). Kolejne etapy opisują planowane funkcje. Prompty są po angielsku, zgodnie ze skillem `python-prompts`; poniższa instrukcja jest po polsku.
 
 ## Nazwa
 

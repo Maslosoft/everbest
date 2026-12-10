@@ -1,13 +1,13 @@
 # Maslosoft EverBest — proposed v1 contract
 
-Status: implementation specification, not an implemented or tested package.
+Status: v1 implementation specification. Stage 00010 provides the [core contracts and record schema](../core-contracts.md). The store, evaluation functions, callback and ranking examples describe subsequent stages.
 Prepared: 2026-12-09.
 
 ## Purpose and grounding
 
 Build a small reusable open-source Python library for TensorFlow-backed Keras models. It must preserve the best comparable checkpoint across independent training runs, provide persistent evaluation metrics, and select models by recorded evaluation quality. The originating use case selects 10 of 20 models; this is not specific to trading, LSTM, or any application repository.
 
-The requested package does not yet have an inspected source repository. Names and signatures in this document are deliberate proposed public contracts, not claims about existing code. Inspect the actual target checkout, its instructions, configuration, and tests before implementation. If it already implements these concepts, preserve established contracts where compatible and document any necessary migration.
+The initial checkout contained this specification and repository instructions. Names and signatures in this document are deliberate proposed public contracts, not claims about existing code. Inspect the actual target checkout, its instructions, configuration, and tests before implementation. If it already implements these concepts, preserve established contracts where compatible and document any necessary migration.
 
 Use the project name **Maslosoft EverBest**, distribution `maslosoft-everbest`, and import package `maslosoft_everbest`. Name availability has not been reserved or established. Recheck the normalized PyPI name before any later publication. If the owner already created a differently named repository/package, preserve that identity and consistently translate examples. Do not invent compatibility aliases for this proposal.
 
