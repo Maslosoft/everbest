@@ -10,9 +10,12 @@ from .errors import (
     MetadataError as MetadataError,
     MissingCheckpointError as MissingCheckpointError,
     MissingEvaluationDataError as MissingEvaluationDataError,
+    ModelExistsError as ModelExistsError,
+    StorageError as StorageError,
     UnsupportedSchemaError as UnsupportedSchemaError,
 )
 from .evaluation_data import EvaluationData as EvaluationData, EvaluationDataFactory as EvaluationDataFactory
 from .evaluation_record import EvaluationOrigin as EvaluationOrigin, EvaluationRecord as EvaluationRecord
 from .evaluation_spec import EvaluationSpec as EvaluationSpec
 from .model_artifact import ModelArtifact as ModelArtifact
+from .model_store import ModelStore as ModelStore

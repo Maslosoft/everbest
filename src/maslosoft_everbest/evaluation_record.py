@@ -9,10 +9,10 @@ from enum import Enum
 from numbers import Real
 from pathlib import Path
 from types import MappingProxyType
-from typing import Never
 
+from ._schema import check_version, decode_versioned_object
 from .checkpoint_ref import CheckpointRef
-from .errors import InvalidMetricsError, MetadataError, UnsupportedSchemaError
+from .errors import InvalidMetricsError, MetadataError
 from .evaluation_spec import EvaluationSpec
 
 _SCHEMA_VERSION = 1
@@ -21,13 +21,6 @@ _SCHEMA_VERSION = 1
 class EvaluationOrigin(str, Enum):
     EVALUATE = "evaluate"
     FIT_VALIDATION = "fit_validation"
-
-
-def _check_version(version: object) -> None:
-    if type(version) is not int:
-        raise MetadataError("schema_version must be an integer")
-    if version != _SCHEMA_VERSION:
-        raise UnsupportedSchemaError(f"Unsupported evaluation record schema version {version}")
 
 
 def _finite_metrics(metrics: Mapping[str, float]) -> Mapping[str, float]:
@@ -49,19 +42,6 @@ def _finite_metrics(metrics: Mapping[str, float]) -> Mapping[str, float]:
     return MappingProxyType(values)
 
 
-def _unique_members(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for name, value in pairs:
-        if name in result:
-            raise MetadataError(f"Duplicate JSON member {name!r}")
-        result[name] = value
-    return result
-
-
-def _reject_constant(token: str) -> Never:
-    raise MetadataError(f"Invalid JSON constant {token!r}")
-
-
 @dataclass(frozen=True, slots=True)
 class EvaluationRecord:
     """Complete metrics and provenance for an immutable checkpoint."""
@@ -76,7 +56,7 @@ class EvaluationRecord:
     schema_version: int = _SCHEMA_VERSION
 
     def __post_init__(self) -> None:
-        _check_version(self.schema_version)
+        check_version(self.schema_version, _SCHEMA_VERSION)
         if not isinstance(self.checkpoint, CheckpointRef) or not isinstance(self.evaluation, EvaluationSpec):
             raise MetadataError("A CheckpointRef and EvaluationSpec are required")
         if not isinstance(self.timestamp, datetime) or self.timestamp.utcoffset() is None:
@@ -124,10 +104,7 @@ class EvaluationRecord:
     def from_json(cls, text: str) -> "EvaluationRecord":
         """Decode one complete record, checking its version before its v1 fields."""
         try:
-            raw = json.loads(text, object_pairs_hook=_unique_members, parse_constant=_reject_constant)
-            if not isinstance(raw, dict):
-                raise MetadataError("Expected an evaluation record object")
-            _check_version(raw["schema_version"])
+            raw = decode_versioned_object(text, _SCHEMA_VERSION)
             origin = EvaluationOrigin(raw["origin"])
             fields = {"schema_version", "checkpoint", "evaluation", "metrics", "timestamp", "origin"}
             if origin is EvaluationOrigin.FIT_VALIDATION:

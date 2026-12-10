@@ -35,3 +35,11 @@ class IntegrityError(EverBestError):
 
 class CompetingWriterError(EverBestError):
     """Another writer already owns this logical model."""
+
+
+class ModelExistsError(EverBestError):
+    """Adoption requires a model ID with no current checkpoint."""
+
+
+class StorageError(EverBestError):
+    """A local storage operation or the supplied serializer failed."""

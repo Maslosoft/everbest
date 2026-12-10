@@ -37,7 +37,7 @@ Every field shown is required. `EvaluationOrigin.FIT_VALIDATION` serializes as `
 
 The metrics mapping must contain at least one named finite real scalar. The record copies it, converts accepted numeric values to floats, and exposes a read-only mapping. Booleans, vectors, NaN and infinities raise an error. Metric names survive verbatim, including multi-output names. Stage 00040 will remove one exact leading `val_` from captured fit validation metrics and keep training diagnostics separate.
 
-For persistent lookups, match both the exact checkpoint (including revision and digest) and the evaluation identity. Records include absolute local paths, so moving a store requires an explicit rebinding or migration. The directory layout and current-pointer format belong to stage 00020.
+For persistent lookups, match both the exact checkpoint (including revision and digest) and the evaluation identity. Records include absolute local paths, so moving a store requires an explicit rebinding or migration. See the [local checkpoint store](checkpoint-store.md) for directory layout, manifest schemas and verification semantics.
 
 `ModelArtifact(model, checkpoint, record)` binds a loaded model to a complete record with the same exact checkpoint reference. The type parameter preserves the caller's model type. Loading and deserialization belong to stage 00030.
 
@@ -55,12 +55,14 @@ All package failures below derive from `EverBestError`. Invalid arguments to the
 | `MissingEvaluationDataError` | An evaluation requires a data provider |
 | `IntegrityError` | Checkpoint bytes differ from the expected digest |
 | `CompetingWriterError` | Another writer owns the logical model |
+| `ModelExistsError` | Adoption attempted for a model that already has a current revision |
+| `StorageError` | Local I/O or a supplied serialization operation failed |
 
-## Planned public operations
+## Framework integration and planned public operations
 
-| Planned entry point | Responsibility |
+| Entry point | Responsibility |
 | --- | --- |
-| `ModelStore(root)` | Adopt a local checkpoint, pin the current revision, list its metadata and load an exact revision with matching metrics. |
+| `ModelStore(root)` | Adoption, current resolution and exact record reads are implemented. Later stages add metadata listing and exact-revision loading. |
 | `evaluate(checkpoint, *, evaluation, data_factory, …)` | Refresh metrics by evaluating that saved revision on a disposable loaded model. |
 | `maybe_evaluate(checkpoint, *, evaluation, data_factory=None, …)` | Return matching valid metadata on a hit. On a miss, prepare and persist a complete record. |
 | `maslosoft_everbest.keras.PersistentEarlyStopping` | Compose a Keras callback for fit-local stopping and persist strict improvements under one evaluation identity. |

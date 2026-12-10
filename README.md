@@ -1,6 +1,6 @@
 # Maslosoft EverBest
 
-EverBest provides typed Python contracts for identifying a saved Keras checkpoint and recording its evaluation. The base package uses only the standard library. Stage 00010 implements the identities, evaluation inputs, records and loaded-artifact contract.
+EverBest provides typed Python contracts for identifying a saved Keras checkpoint and recording its evaluation. The base package uses only the standard library. The local checkpoint store adopts existing files, verifies immutable revisions, and publishes matching models and metrics atomically.
 
 ```python
 from maslosoft_everbest import EvaluationSpec
@@ -9,7 +9,7 @@ spec = EvaluationSpec(dataset_id="validation-2026", protocol_id="mae-in-metres-v
 print(spec.fingerprint)
 ```
 
-See the [core contracts and record format](docs/core-contracts.md) for the implemented API and the [v1 specification](docs/instructions/API-CONTRACT.md) for planned store, evaluation, callback and ranking behavior.
+See the [local checkpoint store](docs/checkpoint-store.md) and [core contracts and record format](docs/core-contracts.md) for the implemented API and the [v1 specification](docs/instructions/API-CONTRACT.md) for planned model loading, evaluation, callback and ranking behavior.
 
 ## Development
 
