@@ -35,7 +35,7 @@ All types below are importable from `maslosoft_everbest`. Constructing or decodi
 
 Every field shown is required. `EvaluationOrigin.FIT_VALIDATION` serializes as `fit_validation` and adds two required fields, a nonblank `run_id` and the actual nonnegative, zero-based integer `epoch`. `EvaluationOrigin.EVALUATE` omits both. The constructor accepts a timezone-aware `datetime`; the writer emits UTC with a trailing `Z`. The reader rejects missing, extra and duplicate fields, nonstandard numeric constants, and unsupported schema versions.
 
-The metrics mapping must contain at least one named finite real scalar. The record copies it, converts accepted numeric values to floats, and exposes a read-only mapping. Booleans, vectors, NaN and infinities raise an error. Metric names survive verbatim, including multi-output names. Stage 00040 will remove one exact leading `val_` from captured fit validation metrics and keep training diagnostics separate.
+The metrics mapping must contain at least one named finite real scalar. The record copies it, converts accepted numeric values to floats, and exposes a read-only mapping. Booleans, vectors, NaN and infinities raise an error. The training callback records the names reported by validation, including multi-output names. A metric named `val_score` appears in the epoch log as `val_val_score` and in the record as `val_score`. [Persistent early stopping](persistent-early-stopping.md)
 
 For persistent lookups, match both the exact checkpoint (including revision and digest) and the evaluation identity. Records include absolute local paths, so moving a store requires an explicit rebinding or migration. See the [local checkpoint store](checkpoint-store.md) for directory layout, manifest schemas and verification semantics.
 
@@ -69,6 +69,6 @@ All package failures below derive from `EverBestError`. Invalid arguments to the
 | `evaluate(checkpoint, *, evaluation, data_factory, …)` | Refresh metrics by evaluating that saved revision on a disposable loaded model. |
 | `maybe_evaluate(checkpoint, *, evaluation, data_factory=None, …)` | Return matching valid metadata on a hit. On a miss, prepare and persist a complete record. |
 | `maslosoft_everbest.keras.PersistentEarlyStopping` | Compose a Keras callback for fit-local stopping and persist strict improvements under one evaluation identity. |
-| `rank_models(records, *, metric, mode, top_k)` | Select comparable records from metadata and retain their exact checkpoint references. |
+| `rank_models(records, *, metric, mode, top_k)` (planned) | Select comparable records from metadata and retain their exact checkpoint references. |
 
 Model loading and evaluation use the optional Keras integration at the call boundary. Its target is compiled serializable models with reproducible evaluation on the TensorFlow backend. The full planned signatures, cache behavior, and training scope are specified in the [v1 API contract](instructions/API-CONTRACT.md).

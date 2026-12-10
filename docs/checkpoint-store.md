@@ -50,7 +50,7 @@ For training-stage comparison and publication, use `with store.writer(model_id) 
 - To promote, compare the pinned incumbent under ownership, then call `writer.publish(write_model, make_record)`. The first callable writes and closes the supplied staging file. The second receives the new final `CheckpointRef` and returns its matching `EvaluationRecord`. Publication returns the reference and updates `writer.current` for further work in the same scope.
 - Exiting releases the advisory lock, including on exceptions. Leave the lock file in place between writers to preserve a single inode for all contenders. Keep model serialization, comparison and promotion in one ownership scope. A later fit can acquire a new scope per comparison.
 
-Stage 00030 uses the same model lock to prepare an exact record without consulting the current pointer. A callback that already owns the writer can call the internal `_evaluate_owned(owner, ref, evaluation=spec, data_factory=factory, custom_objects=None, refresh=False)` from `maslosoft_everbest.evaluation` to reuse ownership. Application code uses the [public evaluation and loading operations](evaluation.md).
+The training callback acquires ownership before training to prepare the incumbent and again at each epoch's comparison. If another fit has advanced the pointer, it compares against the newly committed revision under the same lock used for publication. A missing evaluation record is prepared under that ownership. [Persistent early stopping](persistent-early-stopping.md) · [Evaluation and loading](evaluation.md)
 
 ## Publication and interruption
 

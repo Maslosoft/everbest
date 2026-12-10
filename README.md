@@ -1,6 +1,6 @@
 # Maslosoft EverBest
 
-EverBest provides typed Python contracts for identifying a saved Keras checkpoint and recording its evaluation. The base package uses only the standard library. The local checkpoint store adopts existing files, verifies immutable revisions, and publishes matching models and metrics atomically.
+EverBest preserves the best comparable Keras checkpoint across training runs. Its optional callback handles early stopping within each fit and saves a full model whenever validation strictly improves on the stored revision. The standard-library base package manages local checkpoints and their evaluation records.
 
 ```python
 from maslosoft_everbest import EvaluationSpec
@@ -9,7 +9,9 @@ spec = EvaluationSpec(dataset_id="validation-2026", protocol_id="mae-in-metres-v
 print(spec.fingerprint)
 ```
 
-See [evaluating and loading a checkpoint](docs/evaluation.md) for a runnable example, and the [local checkpoint store](docs/checkpoint-store.md) for persistence guarantees. The [v1 specification](docs/instructions/API-CONTRACT.md) describes the planned callback and ranking APIs.
+- Train and reload the selected model with its saved optimizer state. [Persistent early stopping](docs/persistent-early-stopping.md)
+- Evaluate an existing checkpoint or reuse its cached metrics. [Evaluation and loading](docs/evaluation.md)
+- Inspect revision identity, writer ownership and interruption guarantees. [Local checkpoint store](docs/checkpoint-store.md)
 
 ## Development
 

@@ -15,14 +15,20 @@ if TYPE_CHECKING:
     import keras
 
 
+def _require_tensorflow_backend() -> None:
+    import keras
+
+    if keras.__version__.split(".", 1)[0] != "3" or keras.backend.backend() != "tensorflow":
+        raise IntegrationError("EverBest model integration requires Keras 3 with the TensorFlow backend.")
+
+
 def load_model(checkpoint: CheckpointRef, *, compile: bool, custom_objects: Mapping[str, object] | None) -> keras.Model:
     try:
         import keras
     except ImportError as exc:
         raise IntegrationError("Loading .keras checkpoints requires Keras 3 with TensorFlow. Install maslosoft-everbest[tensorflow].") from exc
 
-    if keras.__version__.split(".", 1)[0] != "3" or keras.backend.backend() != "tensorflow":
-        raise IntegrationError("Loading .keras checkpoints requires Keras 3 with the TensorFlow backend.")
+    _require_tensorflow_backend()
 
     try:
         model = keras.saving.load_model(
@@ -40,18 +46,16 @@ def load_model(checkpoint: CheckpointRef, *, compile: bool, custom_objects: Mapp
     return model
 
 
-def _check_evaluation_model(model: keras.Model, checkpoint: CheckpointRef) -> None:
+def _check_evaluation_model(model: keras.Model, description: str) -> None:
     import keras
 
     if not model.compiled:
-        raise IntegrationError(
-            f"Checkpoint {checkpoint.path} has no usable saved compile configuration. Compile the model, save it and adopt the new file."
-        )
+        raise IntegrationError(f"{description} has no usable compile configuration. Compile the model before fitting or saving it.")
     layers = list(model.layers)
     while layers:
         layer = layers.pop()
         if isinstance(layer, (keras.layers.RNN, keras.layers.Bidirectional)) and layer.stateful:
-            raise IntegrationError(f"Stateful recurrent layer {layer.name!r} in {checkpoint.path} is unsupported for persistent evaluation.")
+            raise IntegrationError(f"Stateful recurrent layer {layer.name!r} in {description} is unsupported for persistent evaluation.")
         if isinstance(layer, keras.Model):
             layers.extend(layer.layers)
         elif isinstance(layer, keras.layers.Wrapper):
@@ -85,7 +89,7 @@ def evaluate_model(
     checkpoint: CheckpointRef, data_factory: EvaluationDataFactory, custom_objects: Mapping[str, object] | None
 ) -> Mapping[str, float]:
     model = load_model(checkpoint, compile=True, custom_objects=custom_objects)
-    _check_evaluation_model(model, checkpoint)
+    _check_evaluation_model(model, f"Checkpoint {checkpoint.path}")
     try:
         data = data_factory()
     except Exception as exc:
